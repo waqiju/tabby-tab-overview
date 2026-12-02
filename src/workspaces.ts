@@ -54,7 +54,7 @@ export interface RestoreWorkspaceOptions {
 
 const DEFAULT_STAGGER_MS = 250
 const SNAPSHOT_ID_PATTERN = /^[a-zA-Z0-9_-]+$/
-const VOLATILE_TOKEN_KEYS = new Set(['tabColor', 'disableDynamicTitle'])
+const VOLATILE_TOKEN_KEYS = new Set(['tabColor', 'disableDynamicTitle', 'savedState'])
 
 function pad2(n: number): string {
     return String(n).padStart(2, '0')
@@ -114,6 +114,42 @@ export function extractPiSessionsFromToken(token: unknown): string[] {
 
     walk(token)
     return Array.from(sessions)
+}
+
+/**
+ * Recursively strips `savedState` scrollback dumps from a recovery token without mutating the original.
+ */
+export function stripSavedState<T>(token: T): T {
+    const visited = new WeakMap<object, unknown>()
+
+    const cloneWithoutSavedState = (node: unknown): unknown => {
+        if (!node || typeof node !== 'object') {
+            return node
+        }
+        if (visited.has(node)) {
+            return visited.get(node)
+        }
+        if (Array.isArray(node)) {
+            const arr: unknown[] = []
+            visited.set(node, arr)
+            for (const item of node) {
+                arr.push(cloneWithoutSavedState(item))
+            }
+            return arr
+        }
+        const record = node as Record<string, unknown>
+        const cloned: Record<string, unknown> = {}
+        visited.set(node, cloned)
+        for (const [key, value] of Object.entries(record)) {
+            if (key === 'savedState') {
+                continue
+            }
+            cloned[key] = cloneWithoutSavedState(value)
+        }
+        return cloned
+    }
+
+    return cloneWithoutSavedState(token) as T
 }
 
 /**
@@ -247,10 +283,11 @@ export class WorkspaceService {
         let piSessionCount = 0
 
         for (const tab of displayTabs) {
-            const token = await this.tabRecovery.getFullRecoveryToken(tab)
-            if (!token) {
+            const rawToken = await this.tabRecovery.getFullRecoveryToken(tab, { includeState: true })
+            if (!rawToken) {
                 continue
             }
+            const token = stripSavedState(rawToken)
             const info = extractTabTerminalInfo(tab)
             const piSessions = extractPiSessionsFromToken(token)
             piSessionCount += piSessions.length
@@ -377,7 +414,7 @@ export class WorkspaceService {
         try {
             const openTabs = this.app.tabs.filter(tab => !isTabOverviewTab(tab))
             const openTokenResults = await Promise.all(
-                openTabs.map(tab => this.tabRecovery.getFullRecoveryToken(tab)),
+                openTabs.map(tab => this.tabRecovery.getFullRecoveryToken(tab, { includeState: true })),
             )
             const openTokens = openTokenResults.filter((t): t is RecoveryToken => Boolean(t))
 
