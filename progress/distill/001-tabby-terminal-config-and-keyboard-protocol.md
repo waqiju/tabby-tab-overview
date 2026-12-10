@@ -25,3 +25,19 @@
 - **弹窗触发条件**：Tabby 默认开启 `terminal.warnOnMultilinePaste: true`，在非备用屏幕（`!alternateScreenActive`）下只要粘贴内容含 `\r` 或 `\n` 即弹窗；若仅想避免单行末尾多带一个 `\n` 误触发，可开启 `terminal.trimWhitespaceOnPaste: true`。
 - **无弹窗安全替代方案**：依靠 **Bracketed Paste Mode**（粘贴内容由 `\e[200~` 与 `\e[201~` 包裹），多行内容粘贴后停留在输入缓冲待回车确认，不会立即执行也不会触发编辑器自动缩进错乱。
 - **两端生效条件**：Tabby 默认开启 `bracketedPaste`；Shell 侧 Zsh / Fish / Bash 5.1+ 默认开启，老版本 Bash 可在 `~/.inputrc` 中添加 `set enable-bracketed-paste on`。满足该条件后可直接设 `terminal.warnOnMultilinePaste: false`。
+
+## 7. Tab 标签页右上角按钮自定义与防误触（Custom CSS + Config）
+- **原生开关与右键菜单**：`TabHeaderComponent` 原生通过 `terminal.hideTabOptionsButton` 控制 `...` 按钮、通过 `terminal.hideCloseButton` 控制 `×` 关闭按钮。隐藏 `...` 后，任意 Tab 上**右键**仍可弹出包含 `Close` / `Close other tabs` 等项的 `TabManagementContextMenu`（`weight = 99`）。
+- **多 Tab 防误触实践（仅激活 Tab 常驻 `×`）**：当打开 20+ Tab 时，隐藏 `...` 并通过 `appearance.css` 禁用非激活 Tab 按钮与 hover 渐变遮罩，同时让激活 Tab 常驻显示 `×` 且将标题右侧渐变遮罩由原生 `80px` 收窄至 `36px`（防文字重叠）：
+  ```css
+  tab-header:not(.active) .buttons { display: none !important; }
+  tab-header:not(.active):hover .name { -webkit-mask-image: none !important; }
+  tab-header.active .buttons { opacity: 1 !important; }
+  tab-header.active .name:not(.no-hover) {
+    -webkit-mask-image: linear-gradient(black 0 0), linear-gradient(to left, transparent 0%, transparent 50%, black 100%);
+    -webkit-mask-size: calc(100% - 36px) auto, 36px auto !important;
+    -webkit-mask-repeat: no-repeat;
+    -webkit-mask-position: left, right;
+  }
+  ```
+- **存储位置与同步**：`appearance.css` 并非独立文件，而是 `%APPDATA%\tabby\config.yaml` 中的字段（对应 UI 的 **Settings → Appearance → Custom CSS**）；换机可通过 Tabby 内置 **Settings → Config sync** 自动同步，或同步 `config.yaml` / 随插件打包分发。
