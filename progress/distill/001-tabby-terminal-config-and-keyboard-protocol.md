@@ -20,3 +20,8 @@
 
 ## 5. Tabby 插件开发 TypeScript 踩坑
 - 扩展 `BaseTabComponent` 定义窄化接口（如 `TerminalTabLike`）时，不要重声明父类已有的必选属性（如 `hasFocus?: boolean`），否则会导致接口继承冲突（TS2430）及类型谓词不可赋值（TS2677）。
+
+## 6. 多行粘贴确认弹窗与括号粘贴模式（Bracketed Paste）
+- **弹窗触发条件**：Tabby 默认开启 `terminal.warnOnMultilinePaste: true`，在非备用屏幕（`!alternateScreenActive`）下只要粘贴内容含 `\r` 或 `\n` 即弹窗；若仅想避免单行末尾多带一个 `\n` 误触发，可开启 `terminal.trimWhitespaceOnPaste: true`。
+- **无弹窗安全替代方案**：依靠 **Bracketed Paste Mode**（粘贴内容由 `\e[200~` 与 `\e[201~` 包裹），多行内容粘贴后停留在输入缓冲待回车确认，不会立即执行也不会触发编辑器自动缩进错乱。
+- **两端生效条件**：Tabby 默认开启 `bracketedPaste`；Shell 侧 Zsh / Fish / Bash 5.1+ 默认开启，老版本 Bash 可在 `~/.inputrc` 中添加 `set enable-bracketed-paste on`。满足该条件后可直接设 `terminal.warnOnMultilinePaste: false`。
