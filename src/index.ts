@@ -13,6 +13,7 @@ import {
 import { TabOverviewOverlay } from './overlay'
 import { TabOverviewRecoveryProvider, TabOverviewTabComponent } from './overviewTab'
 import { GRID_ICON_SVG, isTabOverviewTab } from './types'
+import { patchTranslateDirective } from './translatePatch'
 import { WorkspaceService } from './workspaces'
 
 const HOTKEY_ID = 'toggle-tab-overview'
@@ -120,5 +121,11 @@ export class TabOverviewToolbarButtonProvider extends ToolbarButtonProvider {
     ],
 })
 export default class TabOverviewModule {
-    constructor(_service: TabOverviewService) {}
+    constructor(_service: TabOverviewService) {
+        try {
+            patchTranslateDirective()
+        } catch (err) {
+            console.warn('[tabby-tab-overview] Failed to patch TranslateDirective', err)
+        }
+    }
 }
